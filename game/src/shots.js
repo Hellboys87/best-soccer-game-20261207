@@ -22,9 +22,11 @@ export function stageScene(name, game) {
     state.score = { home: 1, away: 1 };
     state.timeLeft = 112;
     state.bannerTeam = null;
-    // A midfield tussle: the ball loose near the centre, both teams closing in.
+    // The striker has the ball and is mid-charge on a shot — the power meter
+    // above him shows the new hold-to-charge shooting.
     state.ball.x = PITCH_W * 0.58; state.ball.y = PITCH_H * 0.44;
-    state.ball.vx = 120; state.ball.vy = -40; state.ball.owner = null;
+    state.ball.vx = 0; state.ball.vy = 0; state.ball.owner = state.home[4];
+    state.charge = 0.65;
     state.home[4].x = PITCH_W * 0.52; state.home[4].y = PITCH_H * 0.4;
     state.away[3].x = PITCH_W * 0.63; state.away[3].y = PITCH_H * 0.5;
     return { screen: 'play' };

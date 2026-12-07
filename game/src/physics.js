@@ -4,7 +4,8 @@
 
 import {
   BALL_AIR_DRAG, BALL_FRICTION, BALL_RADIUS, GOAL_DEPTH, GOAL_HALF,
-  GRAVITY, KICKOFF_SPOT, PASS_SPEED, PITCH_H, PITCH_W, SHOT_RISE, SHOT_SPEED,
+  GRAVITY, KICKOFF_SPOT, PASS_SPEED, PITCH_H, PITCH_W, SHOT_MAX_SPEED, SHOT_MIN_SPEED,
+  SHOT_RISE, SHOT_SPEED,
 } from './config.js';
 
 export const EVENT_GOAL = 'goal';
@@ -96,6 +97,15 @@ export function passBall(ball, from, tx, ty) {
 /** Shoot at the opponent's goal: hard, and rising over the keeper. */
 export function shootBall(ball, from, goalX, goalY) {
   return strikeBall(ball, from, goalX, goalY, SHOT_SPEED, SHOT_RISE);
+}
+
+/** A charged shot: `power` 0..1 scales the strike from a soft tap to a rocket.
+ *  Full power is faster, climbs higher, and flies truer toward the goal. */
+export function shootBallCharged(ball, from, goalX, goalY, power) {
+  const p = Math.max(0, Math.min(1, power));
+  const speed = SHOT_MIN_SPEED + (SHOT_MAX_SPEED - SHOT_MIN_SPEED) * p;
+  const rise = SHOT_RISE * (0.4 + 0.8 * p);
+  return strikeBall(ball, from, goalX, goalY, speed, rise);
 }
 
 /** True when a loose ball is close enough and low enough for a player to take it. */

@@ -167,6 +167,30 @@ export function createRenderer(canvas) {
     ctx.fillText('HARBOR LEAGUE  ·  FIRST TO 3 OR 3:00  ·  P PAUSE', bx + bw / 2, by + bh + 32);
   }
 
+  function drawPowerMeter(state) {
+    if (!state.controlled || state.screen !== SCREEN_PLAY) return;
+    if (state.ball.owner !== state.controlled || state.charge <= 0) return;
+    const p = state.controlled;
+    const x = OX + p.x, y = OY + p.y;
+    const w = 56, h = 8, bx = x - w / 2, by = y + PLAYER_RADIUS + 30;
+    const power = state.charge;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(bx - 2, by - 2, w + 4, h + 4);
+    ctx.fillStyle = power < 0.5 ? '#7CFC00' : power < 0.85 ? '#ffd23f' : '#ff5a3c';
+    ctx.fillRect(bx, by, w * power, h);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, w, h);
+    // A full charge flashes so the player knows to let go.
+    if (power >= 1 && Math.floor(performance.now() / 150) % 2 === 0) {
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2;
+      ctx.strokeRect(bx - 2, by - 2, w + 4, h + 4);
+    }
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('SHOT POWER', x, by + h + 8);
+  }
+
   function drawAimLine(state) {
     if (!state.controlled || state.screen !== SCREEN_PLAY) return;
     const ball = state.ball;
@@ -227,6 +251,7 @@ export function createRenderer(canvas) {
       for (const p of all) drawPlayer(p, p === state.controlled, t);
       drawBall(state.ball, t);
       drawAimLine(state);
+      drawPowerMeter(state);
       drawScoreboard(state);
 
       if (state.phase === 'celebrate') drawGoalBanner(state);
@@ -234,8 +259,9 @@ export function createRenderer(canvas) {
         overlayPanel('HARBOR LEAGUE', [
           `${TEAM_HOME.name}  vs  ${TEAM_AWAY.name}  —  5-a-side, 3 minutes, first to 3`,
           'You play the Ember Rovers striker (#5). Chase the ball, it switches to you.',
-          'Move: WASD / arrows   ·   Shoot: Space or J   ·   Pass: K   ·   Sprint: Shift',
-          'Mouse: click to pass toward the cursor, right-click to shoot that way.',
+          'Move: WASD / arrows   ·   Sprint: Shift   ·   Pass: K',
+          'Shoot: hold Space or J to charge a shot, release to fire',
+          'Mouse: click to pass toward the cursor, hold right-click to charge a shot.',
           'Press ENTER or click to kick off',
         ], '#ffd23f');
       } else if (screen === SCREEN_PAUSED) {

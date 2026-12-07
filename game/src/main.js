@@ -5,12 +5,12 @@
 // and sets window.__shotReady once painted.
 
 import {
-  MATCH_SECONDS, PITCH_H, PITCH_W, SPRINT_DRAIN, SPRINT_SPEED, STAMINA_MIN_SPRINT,
+  CHARGE_SECONDS, MATCH_SECONDS, PITCH_H, PITCH_W, SPRINT_DRAIN, SPRINT_SPEED, STAMINA_MIN_SPRINT,
   STAMINA_REGEN, STEP, TEAM_AWAY, TEAM_HOME, WALK_SPEED, WIN_GOALS,
 } from './config.js';
-import { createBall, EVENT_BOUNCE, EVENT_GOAL, EVENT_KICK, goalSide, passBall, resetForKickoff, shootBall, stepBall } from './physics.js';
+import { createBall, EVENT_BOUNCE, EVENT_GOAL, EVENT_KICK, goalSide, passBall, resetForKickoff, shootBallCharged, stepBall } from './physics.js';
 import { createTeam, separatePlayers, stepAI, tryTrap } from './ai.js';
-import { ACTION_CONFIRM, ACTION_PASS, ACTION_PAUSE, ACTION_SHOOT, createInput } from './input.js';
+import { ACTION_CONFIRM, ACTION_PASS, ACTION_PAUSE, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_FULLTIME, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { stageScene } from './shots.js';
@@ -37,6 +37,7 @@ const state = {
   celebrateLeft: 0,
   bannerTeam: null,
   controlled: null,         // the home player the human drives
+  charge: 0,                // 0..1 shot power while the shoot key is held
   mouse: { x: 0, y: 0 },
   statusText: '',
 };
@@ -63,6 +64,7 @@ function resetPositions(kickingOff) {
   state.ball.owner = kicker;
   state.ball.lastTouch = kickingOff;
   state.controlled = state.home[4];
+  state.charge = 0;
 }
 
 function startMatch() {
@@ -117,20 +119,33 @@ function stepHuman(input, step) {
   const wantsSprint = input.sprinting() && (move.x !== 0 || move.y !== 0);
   const canSprint = p.stamina > STAMINA_MIN_SPRINT || p.sprinting;
   p.sprinting = wantsSprint && canSprint;
-  const speed = p.sprinting ? SPRINT_SPEED : WALK_SPEED;
+  // Charging a shot plants the player's feet: they move at half speed.
+  const charging = state.ball.owner === p && input.shootHeld();
+  const speed = (p.sprinting ? SPRINT_SPEED : WALK_SPEED) * (charging ? 0.5 : 1);
   p.vx = move.x * speed;
   p.vy = move.y * speed;
   if (move.x !== 0 || move.y !== 0) { p.faceX = move.x; p.faceY = move.y; }
   if (p.sprinting) p.stamina = Math.max(0, p.stamina - SPRINT_DRAIN * step);
   else p.stamina = Math.min(100, p.stamina + STAMINA_REGEN * step);
 
-  if (state.ball.owner !== p) return;
-  if (input.shootPressed()) {
+  if (state.ball.owner !== p) { state.charge = 0; return; }
+  if (charging) {
+    // Hold Space / J / right-click to charge the shot; the meter fills up.
+    state.charge = Math.min(1, state.charge + step / CHARGE_SECONDS);
+    return;
+  }
+  if (input.shootReleased()) {
+    // Release to fire: a quick tap is a soft shot, a full charge is a rocket
+    // that flies truer toward the corner.
+    const power = Math.max(state.charge, 0.12);
     const goalX = PITCH_W;
-    const goalY = PITCH_H / 2 + (Math.random() - 0.5) * 110;
-    shootBall(state.ball, p, goalX, goalY);
+    const spread = 140 - 100 * power;
+    const goalY = PITCH_H / 2 + (Math.random() - 0.5) * spread;
+    shootBallCharged(state.ball, p, goalX, goalY, power);
+    state.charge = 0;
     audio.kick();
   } else if (input.passPressed()) {
+    state.charge = 0;
     const m = input.mousePosition();
     // Clicking passes toward the cursor; K passes to the best open teammate.
     if (m.x > 0 && m.y > 0) {
